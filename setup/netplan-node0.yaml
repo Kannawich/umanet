@@ -1,12 +1,10 @@
+# Template: the NIC placeholder below is filled from .env by setup/setup_node.sh.
+# The management (ssh) interface is intentionally not listed here so that
+# the provider's own netplan config keeps managing it.
 network:
   version: 2
   ethernets:
-    # Management interface - preserve existing config
-    eno12399np0:
-      dhcp4: true
-    # ens1f1np1:
-    # enp65s0f0np0:
-    enp23s0f0np0:
+    ${NIC}:
       addresses: [192.168.100.1/24]
       routes:
           - to: 192.168.101.0/24
