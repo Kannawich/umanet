@@ -24,3 +24,4 @@ perf.data*
 *.data
 .DS_Store
 *.csv
+setup/faas/h2load/dist/
