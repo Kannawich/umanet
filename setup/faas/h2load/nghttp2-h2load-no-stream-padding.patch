@@ -1,0 +1,13 @@
+diff --git a/src/h2load_quic.cc b/src/h2load_quic.cc
+index 4371e66e..88f09f89 100644
+--- a/src/h2load_quic.cc
++++ b/src/h2load_quic.cc
+@@ -681,7 +690,7 @@ ngtcp2_ssize Client::write_quic_pkt(ngtcp2_path *path, ngtcp2_pkt_info *pi,
+     ngtcp2_ssize ndatalen;
+ 
+     uint32_t flags =
+-      NGTCP2_WRITE_STREAM_FLAG_MORE | NGTCP2_WRITE_STREAM_FLAG_PADDING;
++      NGTCP2_WRITE_STREAM_FLAG_MORE;
+     if (wres.fin) {
+       flags |= NGTCP2_WRITE_STREAM_FLAG_FIN;
+     }

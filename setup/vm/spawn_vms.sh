@@ -17,7 +17,7 @@ TEST_MODE=$3
 
 VALID_NETWORKS=("tap" "dpdk-tap" "dpdk" "ovs-dpdk")
 VALID_TEST_MODES=("vm-vm-internal" "vm-client" "vm-server")
-VALID_TESTS=("iperf" "sockperf" "iperf-udp")
+VALID_TESTS=("iperf" "sockperf" "iperf-udp" "faas-tls" "faas-quic" "faas-tcp")
 
 in_array() {
     local value="$1"; shift
@@ -49,6 +49,21 @@ if ! in_array "$TEST" "${VALID_TESTS[@]}"; then
     echo "Error: invalid test '$TEST'"
     echo "Valid values: ${VALID_TESTS[*]}"
     exit 1
+fi
+
+# FaaS tests (see setup/faas/vm): servers run faas-server.sh, clients run
+# faas-client.sh, which loops over FAAS_RATES inside the VM (one boot per VM count).
+if [[ "$TEST" == faas-* ]]; then
+    if [ "$TEST_MODE" = "vm-vm-internal" ]; then
+        echo "Error: $TEST supports only vm-client / vm-server"
+        exit 1
+    fi
+    FAAS_RATES=${FAAS_RATES:-"100 500 1000 2000 4000 8000 13500"}
+    FAAS_CLIENT_OPTIONS=${FAAS_CLIENT_OPTIONS:-"-c 1 -t 1 -m 1 -D 20 --warm-up-time=5"}
+    FAAS_H2LOAD=${FAAS_H2LOAD:-h2load}
+    FAAS_SLOT=${FAAS_SLOT:-30}
+    # run_all.sh sets FAAS_START_AT; for a manual run, start after FAAS_BOOT_WAIT s
+    FAAS_START_AT=${FAAS_START_AT:-$(( $(date +%s) + ${FAAS_BOOT_WAIT:-90} ))}
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -118,6 +133,9 @@ if [ "$TEST_MODE" = "vm-vm-internal" ]; then
 
 elif [ "$TEST_MODE" = "vm-client" ]; then
     echo "Spawning CLIENT VMs... (node 0 only, must run vm-server on node 1 first)"
+    if [[ "$TEST" == faas-* ]]; then
+        echo "  $TEST: first rate at $(date -d "@$FAAS_START_AT" '+%H:%M:%S'), rates: $FAAS_RATES"
+    fi
     for ((i=0; i<NUM_VMS; i++)); do
         if [ "$NETWORK" = "ovs-dpdk" ]; then
             TARGET_IP="192.168.100.$((3 + i * 2))"
@@ -131,6 +149,8 @@ elif [ "$TEST_MODE" = "vm-client" ]; then
             spawn_vm "$i" "iperf-client-udp" "iperf3 -c $TARGET_IP $IPERF_CLIENT_OPTIONS"
         elif [ "$TEST" = "sockperf" ]; then
             spawn_vm "$i" "sockperf-client" "sockperf ping-pong -i $TARGET_IP $SOCKPERF_CLIENT_OPTIONS"
+        elif [[ "$TEST" == faas-* ]]; then
+            spawn_vm "$i" "faas-client" "/usr/local/bin/faas-client.sh $TEST $TARGET_IP $FAAS_START_AT '$FAAS_RATES' $FAAS_H2LOAD $FAAS_SLOT $FAAS_CLIENT_OPTIONS"
         fi
     done
 
@@ -145,6 +165,8 @@ elif [ "$TEST_MODE" = "vm-server" ]; then
             else
                 spawn_vm "$i" "sockperf-server" "sockperf server -i 192.168.101.$((i+2))"
             fi
+        elif [[ "$TEST" == faas-* ]]; then
+            spawn_vm "$i" "faas-server" "/usr/local/bin/faas-server.sh $TEST"
         fi
     done
 fi

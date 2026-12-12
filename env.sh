@@ -21,11 +21,6 @@ if [ "$NODE_ID" != "0" ] && [ "$NODE_ID" != "1" ]; then
     exit 1
 fi
 
-if [ "$NIC" != "enp65s0f0np0" ] && [ "$NIC" != "enp23s0f0np0" ] && [ "$NIC" != "ens1f1np1" ]; then
-    echo "Error: nic must be enp65s0f0np0 or enp23s0f0np0 or ens1f1np1"
-    exit 1
-fi
-
 # echo "⭐️ env loaded:"
 # echo "  NODE_ID=$NODE_ID"
 # echo "  NIC=$NIC"

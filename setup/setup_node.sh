@@ -21,7 +21,8 @@ sudo ip link delete br0 2>/dev/null || true
 echo "✅ deleted tap0, br0"
 
 # Apply netplan config
-sudo cp -f ${SCRIPT_DIR}/netplan-node${NODE_ID}.yaml /etc/netplan/01-netcfg.yaml
+envsubst '${NIC}' < ${SCRIPT_DIR}/netplan-node${NODE_ID}.yaml | sudo tee /etc/netplan/01-netcfg.yaml > /dev/null
+sudo chmod 600 /etc/netplan/01-netcfg.yaml
 sudo netplan apply
 echo "✅netplan applied"
 

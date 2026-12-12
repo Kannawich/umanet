@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Dict
 from process_iperf import process_iperf_results
 from process_sockperf import process_sockperf_results
+from process_h2load import process_h2load_results
 
 SCRIPT_DIR = Path(__file__).parent.resolve()
 
@@ -53,7 +54,7 @@ def load_env():
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Process test results and generate reports",
-        epilog="Set TEST env to 'iperf' or 'iperf-udp' or 'sockperf' to specify test type",
+        epilog="Set TEST env to 'iperf', 'iperf-udp', 'sockperf', 'faas-tls', 'faas-quic' or 'faas-tcp' to specify test type",
     )
     parser.add_argument(
         "folder",
@@ -104,8 +105,8 @@ def setup_directories(folder: str, mode: str, test_type: str, num_vms: int) -> D
 
 def detect_test_type() -> str:
     test_env = os.environ.get("TEST", "").lower()
-    if test_env not in ["iperf", "iperf-udp", "sockperf"]:
-        print(f"ERROR: TEST env must be set to 'iperf', 'iperf-udp', or 'sockperf'")
+    if test_env not in ["iperf", "iperf-udp", "sockperf", "faas-tls", "faas-quic", "faas-tcp"]:
+        print(f"ERROR: TEST env must be set to 'iperf', 'iperf-udp', 'sockperf', 'faas-tls', 'faas-quic' or 'faas-tcp'")
         print(f"   Current value: TEST='{os.environ.get('TEST', '(not set)')}'")
         sys.exit(1)
 
@@ -129,6 +130,9 @@ def main():
 
     elif test_type == "sockperf":
         process_sockperf_results(dirs["logs_dir"], dirs["reports_dir"], args.mode)
+
+    elif test_type.startswith("faas-"):
+        process_h2load_results(dirs["logs_dir"], dirs["reports_dir"], args.mode, args.folder)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,126 @@
+diff --git a/crypto/shared.c b/crypto/shared.c
+index 925461e..0a60fef 100644
+--- a/crypto/shared.c
++++ b/crypto/shared.c
+@@ -53,6 +53,14 @@ static const uint8_t NGTCP2_INITIAL_SALT_V2[] = {
+   0x0D, 0xED, 0xE3, 0xDE, 0xF7, 0x00, 0xA6, 0xDB, 0x81, 0x93,
+   0x81, 0xBE, 0x6E, 0x26, 0x9D, 0xCB, 0xF9, 0xBD, 0x2E, 0xD9};
+ 
++/*
++ * NGTCP2_INITIAL_SALT_DRAFT29 is a salt value which is used to derive
++ * initial secret.  It is used for QUIC draft-29.
++ */
++static const uint8_t NGTCP2_INITIAL_SALT_DRAFT29[] = {
++  0xAF, 0xBF, 0xEC, 0x28, 0x99, 0x93, 0xD2, 0x4C, 0x9E, 0x97,
++  0x86, 0xF1, 0x9C, 0x61, 0x11, 0xE0, 0x43, 0x90, 0xA8, 0x99};
++
+ ngtcp2_crypto_md *ngtcp2_crypto_md_init(ngtcp2_crypto_md *md,
+                                         void *md_native_handle) {
+   md->native_handle = md_native_handle;
+@@ -110,6 +118,10 @@ int ngtcp2_crypto_derive_initial_secrets(uint8_t *rx_secret, uint8_t *tx_secret,
+     salt = NGTCP2_INITIAL_SALT_V2;
+     saltlen = sizeof(NGTCP2_INITIAL_SALT_V2);
+     break;
++  case NGTCP2_PROTO_VER_DRAFT29:
++    salt = NGTCP2_INITIAL_SALT_DRAFT29;
++    saltlen = sizeof(NGTCP2_INITIAL_SALT_DRAFT29);
++    break;
+   }
+ 
+   if (ngtcp2_crypto_hkdf_extract(initial_secret, &ctx.md, client_dcid->data,
+@@ -648,6 +660,10 @@ int ngtcp2_crypto_derive_and_install_initial_key(
+       retry_key = (const uint8_t *)NGTCP2_RETRY_KEY_V2;
+       retry_noncelen = ngtcp2_strlen_lit(NGTCP2_RETRY_NONCE_V2);
+       break;
++    case NGTCP2_PROTO_VER_DRAFT29:
++      retry_key = (const uint8_t *)NGTCP2_RETRY_KEY_DRAFT29;
++      retry_noncelen = ngtcp2_strlen_lit(NGTCP2_RETRY_NONCE_DRAFT29);
++      break;
+     }
+ 
+     if (ngtcp2_crypto_aead_ctx_encrypt_init(&retry_aead_ctx, &retry_aead,
+@@ -1673,6 +1689,10 @@ ngtcp2_ssize ngtcp2_crypto_write_retry(uint8_t *dest, size_t destlen,
+     key = (const uint8_t *)NGTCP2_RETRY_KEY_V2;
+     noncelen = ngtcp2_strlen_lit(NGTCP2_RETRY_NONCE_V2);
+     break;
++  case NGTCP2_PROTO_VER_DRAFT29:
++    key = (const uint8_t *)NGTCP2_RETRY_KEY_DRAFT29;
++    noncelen = ngtcp2_strlen_lit(NGTCP2_RETRY_NONCE_DRAFT29);
++    break;
+   }
+ 
+   if (ngtcp2_crypto_aead_ctx_encrypt_init(&aead_ctx, &aead, key, noncelen) !=
+diff --git a/lib/includes/ngtcp2/ngtcp2.h b/lib/includes/ngtcp2/ngtcp2.h
+index 9bc9a7b..957e5ec 100644
+--- a/lib/includes/ngtcp2/ngtcp2.h
++++ b/lib/includes/ngtcp2/ngtcp2.h
+@@ -272,6 +272,35 @@ typedef struct ngtcp2_mem {
+  */
+ #define NGTCP2_PROTO_VER_V2 ((uint32_t)0x6B3343CFU)
+ 
++/**
++ * @macro
++ *
++ * :macro:`NGTCP2_PROTO_VER_DRAFT29` is QUIC draft-29.  Re-added
++ * locally so that h2load can talk to quic-go v0.19 (QFaaS of-watchdog),
++ * which does not speak QUIC v1.  Wire format is identical to v1 except
++ * for the initial salt, the Retry integrity key/nonce and the TLS
++ * transport parameters codepoint (0xffa5).
++ */
++#define NGTCP2_PROTO_VER_DRAFT29 ((uint32_t)0xff00001dU)
++
++/**
++ * @macro
++ *
++ * :macro:`NGTCP2_RETRY_KEY_DRAFT29` is the Retry integrity key for
++ * QUIC draft-29.
++ */
++#define NGTCP2_RETRY_KEY_DRAFT29                                               \
++  "\xCC\xCE\x18\x7E\xD0\x9A\x09\xD0\x57\x28\x15\x5A\x6C\xB9\x6B\xE1"
++
++/**
++ * @macro
++ *
++ * :macro:`NGTCP2_RETRY_NONCE_DRAFT29` is the Retry integrity nonce for
++ * QUIC draft-29.
++ */
++#define NGTCP2_RETRY_NONCE_DRAFT29                                             \
++  "\xE5\x49\x30\xF9\x7F\x21\x36\xF0\x53\x0A\x8C\x1C"
++
+ /**
+  * @macro
+  *
+diff --git a/lib/ngtcp2_pkt.c b/lib/ngtcp2_pkt.c
+index d146145..03330ca 100644
+--- a/lib/ngtcp2_pkt.c
++++ b/lib/ngtcp2_pkt.c
+@@ -2322,6 +2322,10 @@ ngtcp2_ssize ngtcp2_pkt_write_retry(
+     nonce = (const uint8_t *)NGTCP2_RETRY_NONCE_V2;
+     noncelen = ngtcp2_strlen_lit(NGTCP2_RETRY_NONCE_V2);
+     break;
++  case NGTCP2_PROTO_VER_DRAFT29:
++    nonce = (const uint8_t *)NGTCP2_RETRY_NONCE_DRAFT29;
++    noncelen = ngtcp2_strlen_lit(NGTCP2_RETRY_NONCE_DRAFT29);
++    break;
+   }
+ 
+   /* OpenSSL does not like NULL plaintext. */
+@@ -2412,6 +2416,10 @@ int ngtcp2_pkt_verify_retry_tag(uint32_t version, const ngtcp2_pkt_retry *retry,
+     nonce = (const uint8_t *)NGTCP2_RETRY_NONCE_V2;
+     noncelen = ngtcp2_strlen_lit(NGTCP2_RETRY_NONCE_V2);
+     break;
++  case NGTCP2_PROTO_VER_DRAFT29:
++    nonce = (const uint8_t *)NGTCP2_RETRY_NONCE_DRAFT29;
++    noncelen = ngtcp2_strlen_lit(NGTCP2_RETRY_NONCE_DRAFT29);
++    break;
+   }
+ 
+   /* OpenSSL does not like NULL plaintext. */
+@@ -2498,6 +2506,7 @@ int ngtcp2_is_supported_version(uint32_t version) {
+   switch (version) {
+   case NGTCP2_PROTO_VER_V1:
+   case NGTCP2_PROTO_VER_V2:
++  case NGTCP2_PROTO_VER_DRAFT29:
+     return 1;
+   default:
+     return 0;

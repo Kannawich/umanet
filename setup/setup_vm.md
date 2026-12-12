@@ -1,4 +1,17 @@
 # Setup CH image
+
+FaaS tests (faas-tcp / faas-quic) need h2load with HTTP/3 over QUIC draft-29.
+Build it once on any x86_64 machine with Docker (not on the CloudLab node), upload
+`setup/faas/h2load/dist/h2load-faas-noble-x86_64.tar.gz` to the GitHub Release that
+`FAAS_H2LOAD_URL` points to, and put its sha256 in `FAAS_H2LOAD_SHA256`
+(defaults in `setup/cloudinit/gen-user-data.sh`):
+```bash
+./setup/faas/h2load/build.sh
+# if Docker Hub login fails: BASE_IMAGE=mirror.gcr.io/library/ubuntu:24.04 ./setup/faas/h2load/build.sh
+```
+Cloud-init downloads it with both watchdogs on the first (TAP) boot; check
+`/var/log/install-faas.log` in a VM if a FaaS test does not start.
+
 ```bash
 ./setup/img/download_img.sh
 # base read-only image (ubuntu cloudimg)

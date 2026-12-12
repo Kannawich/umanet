@@ -1,0 +1,32 @@
+diff --git a/src/h2load_quic.cc b/src/h2load_quic.cc
+index 4371e66e..88f09f89 100644
+--- a/src/h2load_quic.cc
++++ b/src/h2load_quic.cc
+@@ -360,7 +360,10 @@ std::expected<void, Error> Client::quic_init(const sockaddr *local_addr,
+       return std::unexpected{Error::QUIC};
+     }
+ #else  // !OPENSSL_3_5_0_API
+-    SSL_set_quic_use_legacy_codepoint(ssl, 0);
++    // QUIC draft-29 (ALPN h3-29) uses the pre-RFC transport parameters
++    // codepoint 0xffa5.
++    SSL_set_quic_use_legacy_codepoint(
++      ssl, config->alpn_list[0] == "\x5h3-29"sv ? 1 : 0);
+ #endif // !OPENSSL_3_5_0_API
+ 
+     if (config->tls_session && !SSL_set_session(ssl, config->tls_session)) {
+@@ -456,8 +459,14 @@ std::expected<void, Error> Client::quic_init(const sockaddr *local_addr,
+ 
+   assert(config->alpn_list.size());
+ 
++  // --alpn-list=h3-29 selects QUIC draft-29, for servers (e.g. quic-go
++  // v0.19 in QFaaS of-watchdog) that do not speak QUIC v1.
++  auto quic_version = config->alpn_list[0] == "\x5h3-29"sv
++                        ? NGTCP2_PROTO_VER_DRAFT29
++                        : NGTCP2_PROTO_VER_V1;
++
+   rv = ngtcp2_conn_client_new(&quic.conn, &*maybe_dcid, &*maybe_scid, &path,
+-                              NGTCP2_PROTO_VER_V1, &callbacks, &settings,
++                              quic_version, &callbacks, &settings,
+                               &params, nullptr, this);
+   if (rv != 0) {
+     return std::unexpected{Error::QUIC};
